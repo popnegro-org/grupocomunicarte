@@ -8,11 +8,6 @@ on:
       - "scripts/smtp2go_activity_audit.py"
       - "tests/test_smtp2go_activity_audit.py"
       - ".github/workflows/smtp2go-activity-audit.yml"
-  pull_request:
-    paths:
-      - "scripts/smtp2go_activity_audit.py"
-      - "tests/test_smtp2go_activity_audit.py"
-      - ".github/workflows/smtp2go-activity-audit.yml"
   workflow_dispatch:
     inputs:
       days:
