@@ -1,0 +1,59 @@
+name: SMTP2GO delivery audit
+
+on:
+  pull_request:
+    paths:
+      - "scripts/smtp2go_activity_audit.py"
+      - "tests/test_smtp2go_activity_audit.py"
+      - ".github/workflows/smtp2go-activity-audit.yml"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Activity lookback window (1–5 days on the Free plan)"
+        required: true
+        default: "1"
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+  schedule:
+    - cron: "17 10 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smtp2go-activity-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Fetch delivery events
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate audit script
+        run: python -m unittest tests.test_smtp2go_activity_audit -v
+      - name: Query SMTP2GO activity
+        if: github.event_name != "pull_request"
+        env:
+          SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
+        run: |
+          if [ -z "$SMTP2GO_API_KEY" ]; then
+            echo "::error::Repository secret SMTP2GO_API_KEY is not configured."
+            exit 1
+          fi
+          DAYS="${{ inputs.days || '1' }}"
+          python scripts/smtp2go_activity_audit.py --days "$DAYS" --output smtp2go-report
+      - name: Upload private diagnostic report
+        if: always() && hashFiles('smtp2go-report/*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: smtp2go-activity-${{ github.run_number }}
+          path: smtp2go-report/
+          if-no-files-found: error
+          retention-days: 7
