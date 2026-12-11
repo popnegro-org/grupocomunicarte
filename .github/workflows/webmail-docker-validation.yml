@@ -1,6 +1,12 @@
 name: Roundcube Docker Validation
 
 on:
+  push:
+    branches:
+      - feat/roundcube-10mb-attachments
+    paths:
+      - "webmail-docker/**"
+      - ".github/workflows/webmail-docker-validation.yml"
   pull_request:
     branches:
       - fix/webmail-smtp2go-auth
