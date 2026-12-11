@@ -1,0 +1,31 @@
+# SMTP2GO activity audit
+
+This workflow reads delivery events through the read-only /activity/search API endpoint. It does not send email or change SMTP, DNS, Render, or mailbox configuration.
+
+## One-time setup
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
+2. Create a repository secret named **SMTP2GO_API_KEY**.
+3. Paste the SMTP2GO API key into the secret value and save it. Do not put the key in source files, workflow inputs, issues, or chat.
+4. Ensure the SMTP2GO API key has permission for **/activity/search** only.
+
+## Run and retrieve the report
+
+- Manual: **Actions → SMTP2GO delivery audit → Run workflow**. Choose a 1–5 day window.
+- Automatic: daily at 10:17 UTC after this workflow is merged into the repository's default branch.
+- Download the run artifact. It contains summary.md (event counts and SMTP diagnostics), activity.csv, and activity.json.
+
+The artifact may contain recipient addresses, subjects, and SMTP server responses. Keep repository access restricted and do not publish the artifact.
+
+## Retention and interpretation
+
+SMTP2GO documents up to 5 days of activity search history on Free plans. The script therefore limits the requested range to 1–5 days. A daily run reduces the risk of losing detail, but a missed run older than the retention window cannot be reconstructed from this API.
+
+A delivered event means the destination server accepted the message; it does not prove Inbox placement or that a person read it. Inspect smtp_response for deferred, bounced, rejected, or spam events before changing mail infrastructure.
+
+## Local validation
+
+```bash
+python -m unittest tests.test_smtp2go_activity_audit -v
+python scripts/smtp2go_activity_audit.py --days 1 --output smtp2go-report
+```
