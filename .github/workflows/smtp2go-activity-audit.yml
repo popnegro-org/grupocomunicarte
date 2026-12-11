@@ -1,6 +1,13 @@
 name: SMTP2GO delivery audit
 
 on:
+  push:
+    branches:
+      - "feat/smtp2go-delivery-audit-main"
+    paths:
+      - "scripts/smtp2go_activity_audit.py"
+      - "tests/test_smtp2go_activity_audit.py"
+      - ".github/workflows/smtp2go-activity-audit.yml"
   pull_request:
     paths:
       - "scripts/smtp2go_activity_audit.py"
@@ -37,9 +44,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate audit script
-        run: python -m unittest tests.test_smtp2go_activity_audit -v
+        run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
       - name: Query SMTP2GO activity
-        if: github.event_name != "pull_request"
+        if: github.event_name != "pull_request" && github.event_name != "push"
         env:
           SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
         run: |
