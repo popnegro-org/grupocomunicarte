@@ -59,3 +59,5 @@ jobs:
           path: smtp2go-report/
           if-no-files-found: error
           retention-days: 7
+
+# Candidate validation trigger: unit tests run on branch pushes; live API calls run manually or on schedule.
