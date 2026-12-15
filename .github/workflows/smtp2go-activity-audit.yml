@@ -1,13 +1,9 @@
 name: SMTP2GO delivery audit
 
 on:
-  push:
+  pull_request:
     branches:
-      - "feat/smtp2go-delivery-audit-main"
-    paths:
-      - "scripts/smtp2go_activity_audit.py"
-      - "tests/test_smtp2go_activity_audit.py"
-      - ".github/workflows/smtp2go-activity-audit.yml"
+      - main
   workflow_dispatch:
     inputs:
       days:
@@ -60,4 +56,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-# Candidate validation trigger: unit tests run on branch pushes; live API calls run manually or on schedule.
+# Pull requests run unit tests only; authenticated API queries run manually or on schedule.
