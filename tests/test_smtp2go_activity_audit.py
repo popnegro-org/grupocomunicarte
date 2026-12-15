@@ -40,11 +40,13 @@ class ActivityAuditTests(unittest.TestCase):
             self.assertIn("550 mailbox unavailable", summary)
 
     def test_api_error_is_sanitized(self):
-        with patch.object(audit, "request_page", return_value={
-            "data": {"error": "secret-bearing detail", "error_code": "PERMISSION_DENIED"}}):
+        response = {
+            "data": {"error": "secret-bearing detail", "error_code": "PERMISSION_DENIED"}}
+        with patch.object(audit, "urlopen") as mocked_urlopen:
+            mocked_urlopen.return_value.__enter__.return_value.read.return_value = (
+                json.dumps(response).encode("utf-8"))
             with self.assertRaises(audit.AuditError) as context:
-                audit.fetch_events("key", datetime(2026, 12, 10, tzinfo=timezone.utc),
-                    datetime(2026, 12, 11, tzinfo=timezone.utc))
+                audit.request_page("key", {})
         self.assertIn("PERMISSION_DENIED", str(context.exception))
         self.assertNotIn("secret-bearing", str(context.exception))
 
