@@ -15,7 +15,13 @@ This workflow reads delivery events through the read-only /activity/search API e
 - Automatic: daily at 10:17 UTC after this workflow is merged into the repository's default branch.
 - Download the run artifact. It contains summary.md (event counts and SMTP diagnostics), activity.csv, and activity.json.
 
-The artifact may contain recipient addresses, subjects, and SMTP server responses. Keep repository access restricted and do not publish the artifact.
+## Artifact privacy
+
+The repository is public. GitHub documents that people with read access can download workflow artifacts; therefore, every uploaded artifact must be treated as public.
+
+The report generator uses an explicit field allowlist. It excludes sender and recipient addresses, To/Cc lists, subjects, raw SMTP2GO message IDs, and other unneeded API fields. Email addresses appearing inside SMTP response text are redacted. A truncated SHA-256 reference is used only to correlate events belonging to the same message.
+
+Historical artifacts created before this sanitization change may still contain personal or business information until they expire or are deleted. Review and remove those historical artifacts through the GitHub Actions UI if their continued public availability is not acceptable.
 
 ## Retention and interpretation
 
@@ -25,7 +31,5 @@ A delivered event means the destination server accepted the message; it does not
 
 ## Local validation
 
-```bash
-python -m unittest tests.test_smtp2go_activity_audit -v
-python scripts/smtp2go_activity_audit.py --days 1 --output smtp2go-report
-```
+    python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
+    python scripts/smtp2go_activity_audit.py --days 1 --output smtp2go-report
