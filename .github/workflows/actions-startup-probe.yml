@@ -1,0 +1,17 @@
+name: Actions startup probe
+
+on:
+  push:
+    branches:
+      - diagnostic/actions-startup-probe
+
+permissions: {}
+
+jobs:
+  startup-probe:
+    name: Verify hosted runner startup
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm runner execution
+        run: echo "GitHub Actions hosted runner started successfully."
