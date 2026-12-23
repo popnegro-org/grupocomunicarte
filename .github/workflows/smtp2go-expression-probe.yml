@@ -1,0 +1,31 @@
+name: SMTP2GO expression validation
+
+on:
+  push:
+    branches:
+      - diagnostic/actions-startup-probe
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Activity lookback window"
+        required: true
+        default: "1"
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate event condition and inputs context
+        if: github.event_name != "pull_request"
+        run: |
+          DAYS="${{ inputs.days || '1' }}"
+          echo "Selected lookback: $DAYS"
+      - name: Validate hashFiles expression
+        if: always() && hashFiles('smtp2go-report/*') != ''
+        run: echo "Report exists"
