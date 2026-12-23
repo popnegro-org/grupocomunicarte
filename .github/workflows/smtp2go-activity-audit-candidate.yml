@@ -34,6 +34,35 @@ jobs:
           python-version: "3.12"
       - name: Validate audit script
         run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
+      - name: Inspect read-only API key permissions
+        env:
+          SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+          request = Request(
+              "https://api.smtp2go.com/v3/api_keys/permissions",
+              data=b"{}",
+              headers={
+                  "Content-Type": "application/json",
+                  "X-Smtp2go-Api-Key": os.environ["SMTP2GO_API_KEY"],
+              },
+              method="POST",
+          )
+          try:
+              with urlopen(request, timeout=30) as response:
+                  payload = json.loads(response.read().decode("utf-8"))
+          except HTTPError as error:
+              print(f"Permission inspection returned HTTP {error.code}.")
+              raise SystemExit(1)
+          data = payload.get("data", payload)
+          if isinstance(data, dict):
+              data = {key: value for key, value in data.items()
+                      if key.lower() not in {"api_key", "key", "secret", "token"}}
+          print(json.dumps(data, ensure_ascii=False))
+          PY
       - name: Query SMTP2GO activity
         if: github.event_name != 'pull_request'
         env:
