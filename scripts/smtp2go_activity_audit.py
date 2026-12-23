@@ -110,7 +110,8 @@ def write_reports(events: list[dict[str, Any]], output_dir: Path, start: datetim
     if issues:
         lines.extend(["| Fecha | Evento | Host | Referencia | Respuesta SMTP |", "|---|---|---|---|---|"])
         for row in issues:
-            lines.append(f"| {row['date']} | {row['event']} | {row['host']} | {row['message_ref']} | {row['smtp_response'].replace('|', r'\\|')} |")
+            response = row['smtp_response'].replace('|', '\\|')
+            lines.append(f"| {row['date']} | {row['event']} | {row['host']} | {row['message_ref']} | {response} |")
     else:
         lines.append("No se registraron eventos de rebote, rechazo o spam en el período.")
     lines.extend([
