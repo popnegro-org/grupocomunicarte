@@ -37,7 +37,7 @@ jobs:
       - name: Validate audit script
         run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
       - name: Query SMTP2GO activity
-        if: github.event_name != "pull_request"
+        if: github.event_name != 'pull_request'
         env:
           SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
         run: |
