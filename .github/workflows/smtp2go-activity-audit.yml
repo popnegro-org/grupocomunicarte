@@ -47,7 +47,7 @@ jobs:
           fi
           DAYS="${{ inputs.days || '1' }}"
           python scripts/smtp2go_activity_audit.py --days "$DAYS" --output smtp2go-report
-      - name: Upload private diagnostic report
+      - name: Upload sanitized diagnostic report
         if: always() && hashFiles('smtp2go-report/*') != ''
         uses: actions/upload-artifact@v4
         with:
