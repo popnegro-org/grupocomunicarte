@@ -34,6 +34,18 @@ jobs:
           python-version: "3.12"
       - name: Validate audit script
         run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
+      - name: Validate API key format without exposing the secret
+        env:
+          SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          key = os.environ.get("SMTP2GO_API_KEY", "").strip()
+          valid = bool(re.fullmatch(r"api-[A-Za-z0-9]{32}", key))
+          print(f"SMTP2GO API key format valid: {valid}; length: {len(key)}")
+          if not valid:
+              raise SystemExit("Repository secret SMTP2GO_API_KEY is not in the documented format.")
+          PY
       - name: Inspect read-only API key permissions
         env:
           SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
