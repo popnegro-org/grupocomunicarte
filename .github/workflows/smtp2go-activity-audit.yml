@@ -39,19 +39,19 @@ jobs:
       - name: Query SMTP2GO activity
         if: github.event_name != 'pull_request'
         env:
-          SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
+          SMTP2GO_API_KEY: \${{ secrets.SMTP2GO_API_KEY }}
         run: |
           if [ -z "$SMTP2GO_API_KEY" ]; then
             echo "::error::Repository secret SMTP2GO_API_KEY is not configured."
             exit 1
           fi
-          DAYS="${{ inputs.days || '1' }}"
+          DAYS="\${{ inputs.days || '1' }}"
           python scripts/smtp2go_activity_audit.py --days "$DAYS" --output smtp2go-report
-      - name: Upload private diagnostic report
+      - name: Upload sanitized diagnostic report
         if: always() && hashFiles('smtp2go-report/*') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: smtp2go-activity-${{ github.run_number }}
+          name: smtp2go-activity-\${{ github.run_number }}
           path: smtp2go-report/
           if-no-files-found: error
           retention-days: 7
