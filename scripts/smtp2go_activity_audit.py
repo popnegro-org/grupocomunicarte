@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Fetch SMTP2GO activity events and produce a private diagnostic report."""
+"""Fetch SMTP2GO activity events and produce a sanitized diagnostic report."""
 from __future__ import annotations
 import argparse
 import csv
+import hashlib
 import json
 import os
+import re
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -15,7 +17,8 @@ from urllib.request import Request, urlopen
 
 API_URL = "https://api.smtp2go.com/v3/activity/search"
 EVENT_TYPES = ["processed", "soft-bounced", "hard-bounced", "rejected", "spam", "delivered", "unsubscribed", "resubscribed"]
-CSV_FIELDS = ["date", "event", "from", "recipients", "to", "subject", "host", "smtp_response", "outbound_ip", "email_id"]
+REPORT_FIELDS = ["date", "event", "host", "smtp_response", "outbound_ip", "message_ref"]
+EMAIL_ADDRESS_RE = re.compile(r"\b[A-Z0-9.!#$%&'*+/=?^_{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 
 class AuditError(RuntimeError):
     pass
@@ -38,8 +41,7 @@ def request_page(api_key: str, payload: dict[str, Any]) -> dict[str, Any]:
         raise AuditError("SMTP2GO API response has an unexpected format.")
     data = result.get("data", {})
     if isinstance(data, dict) and data.get("error"):
-        code = data.get("error_code", "API_ERROR")
-        raise AuditError(f"SMTP2GO API rejected the request ({code}).")
+        raise AuditError(f"SMTP2GO API rejected the request ({data.get('error_code', 'API_ERROR')}).")
     return result
 
 def fetch_events(api_key: str, start: datetime, end: datetime) -> tuple[list[dict[str, Any]], int]:
@@ -70,43 +72,51 @@ def fetch_events(api_key: str, start: datetime, end: datetime) -> tuple[list[dic
         payload["continue_token"] = token
     return events, reported_total
 
+def sanitize_event(event: dict[str, Any]) -> dict[str, Any]:
+    """Whitelist diagnostics and exclude all direct message/customer identifiers."""
+    email_id = str(event.get("email_id", ""))
+    message_ref = hashlib.sha256(email_id.encode("utf-8")).hexdigest()[:12] if email_id else ""
+    response = str(event.get("smtp_response", "") or "")
+    response = EMAIL_ADDRESS_RE.sub("[redacted-email]", response).replace("\r", " ").replace("\n", " ")
+    return {
+        "date": str(event.get("date", "")),
+        "event": str(event.get("event", "unknown")),
+        "host": str(event.get("host", "")),
+        "smtp_response": response,
+        "outbound_ip": str(event.get("outbound_ip", "")),
+        "message_ref": message_ref,
+    }
+
 def write_reports(events: list[dict[str, Any]], output_dir: Path, start: datetime, end: datetime) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    normalized = []
-    for event in events:
-        row = {field: event.get(field, "") for field in CSV_FIELDS}
-        if not row["recipients"]:
-            row["recipients"] = event.get("recipient", "")
-        normalized.append(row)
-    (output_dir / "activity.json").write_text(json.dumps(events, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    normalized = [sanitize_event(event) for event in events]
+    (output_dir / "activity.json").write_text(json.dumps(normalized, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with (output_dir / "activity.csv").open("w", newline="", encoding="utf-8-sig") as handle:
-        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS, extrasaction="ignore")
+        writer = csv.DictWriter(handle, fieldnames=REPORT_FIELDS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(normalized)
-    counts = Counter(str(event.get("event", "unknown")) for event in events)
+    counts = Counter(row["event"] for row in normalized)
     lines = [
         "# SMTP2GO — auditoría de entregas", "",
         f"- Período UTC: {start.isoformat()} → {end.isoformat()}",
-        f"- Eventos recibidos: {len(events)}", "",
+        f"- Eventos recibidos: {len(normalized)}", "",
         "## Resumen por evento", "", "| Evento | Cantidad |", "|---|---:|",
     ]
     lines.extend(f"| {name} | {count} |" for name, count in sorted(counts.items()))
     if not counts:
         lines.append("| Sin eventos | 0 |")
-    issues = [event for event in events if event.get("event") in {"soft-bounced", "hard-bounced", "rejected", "spam"}]
+    issues = [row for row in normalized if row["event"] in {"soft-bounced", "hard-bounced", "rejected", "spam"}]
     lines.extend(["", "## Eventos que requieren revisión", ""])
     if issues:
-        lines.extend(["| Fecha | Evento | Destinatario | Host | Respuesta SMTP |", "|---|---|---|---|---|"])
-        for event in issues:
-            recipient = event.get("recipients") or event.get("recipient") or event.get("to") or ""
-            response = str(event.get("smtp_response", "")).replace("|", "\\|").replace("\n", " ")
-            host = str(event.get("host", "")).replace("|", "\\|")
-            lines.append(f"| {event.get('date', '')} | {event.get('event', '')} | {recipient} | {host} | {response} |")
+        lines.extend(["| Fecha | Evento | Host | Referencia | Respuesta SMTP |", "|---|---|---|---|---|"])
+        for row in issues:
+            lines.append(f"| {row['date']} | {row['event']} | {row['host']} | {row['message_ref']} | {row['smtp_response'].replace('|', r'\\|')} |")
     else:
         lines.append("No se registraron eventos de rebote, rechazo o spam en el período.")
     lines.extend([
         "", "El evento delivered significa que el servidor destinatario aceptó el mensaje; no confirma Inbox ni lectura.",
-        "Los archivos CSV/JSON pueden contener direcciones y asuntos. Mantener el artefacto con acceso restringido.", "",
+        "El artefacto contiene solo campos operativos permitidos; excluye direcciones, destinatarios, asuntos e identificadores originales.",
+        "",
     ])
     (output_dir / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -132,7 +142,7 @@ def main() -> int:
     counts = Counter(str(event.get("event", "unknown")) for event in events)
     print(f"SMTP2GO audit completed: {len(events)} events (API total: {reported_total}).")
     print("Events: " + (", ".join(f"{key}={value}" for key, value in sorted(counts.items())) or "none"))
-    print(f"Reports written to: {args.output}/ (JSON, CSV, Markdown).")
+    print(f"Sanitized reports written to: {args.output}/ (JSON, CSV, Markdown).")
     return 0
 
 if __name__ == "__main__":
