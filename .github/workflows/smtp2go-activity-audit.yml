@@ -36,6 +36,8 @@ jobs:
           python-version: "3.12"
       - name: Validate audit script
         run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
+      - name: Install PDF report dependency
+        run: python -m pip install -r requirements-audit.txt
       - name: Query SMTP2GO activity
         if: github.event_name != 'pull_request'
         env:
@@ -47,6 +49,13 @@ jobs:
           fi
           DAYS="${{ inputs.days || '1' }}"
           python scripts/smtp2go_activity_audit.py --days "$DAYS" --output smtp2go-report
+      - name: Generate client-facing PDF report
+        if: github.event_name != 'pull_request'
+        run: >-
+          python scripts/generate_client_report.py
+          --input smtp2go-report/activity.json
+          --window smtp2go-report/audit-window.json
+          --output smtp2go-report/client-report.pdf
       - name: Upload sanitized diagnostic report
         if: always() && hashFiles('smtp2go-report/*') != ''
         uses: actions/upload-artifact@v4
