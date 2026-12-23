@@ -44,6 +44,8 @@ class ActivityAuditTests(unittest.TestCase):
             json_text = (output / "activity.json").read_text()
             csv_text = (output / "activity.csv").read_text(encoding="utf-8-sig")
             summary = (output / "summary.md").read_text()
+            with (output / "activity.csv").open(encoding="utf-8-sig") as handle:
+                rows = list(csv.DictReader(handle))
         for content in (json_text, csv_text, summary):
             for secret in ("client@example.net", "copy@example.org",
                            "comercial@grupocomunicarte.com.ar",
@@ -55,8 +57,6 @@ class ActivityAuditTests(unittest.TestCase):
         })
         self.assertIn("[redacted-email]", report[0]["smtp_response"])
         self.assertEqual(len(report[0]["message_ref"]), 12)
-        with (output / "activity.csv").open(encoding="utf-8-sig") as handle:
-            rows = list(csv.DictReader(handle))
         self.assertEqual(rows[0]["smtp_response"], "550 [redacted-email] mailbox unavailable")
         self.assertIn("| rejected | 1 |", summary)
         self.assertIn("mx.example.net", summary)
