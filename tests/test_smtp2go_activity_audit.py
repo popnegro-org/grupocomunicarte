@@ -78,5 +78,49 @@ class ActivityAuditTests(unittest.TestCase):
         self.assertNotIn("secret-bearing", str(context.exception))
 
 
+    def test_client_report_metrics_and_pdf_are_aggregate_only(self):
+        from scripts import generate_client_report as client_report
+
+        events = [
+            {"event": "processed", "from": "private@example.com"},
+            {"event": "delivered", "recipient": "private@example.com"},
+            {"event": "delivered", "recipient": "other@example.net"},
+            {"event": "rejected", "subject": "private subject"},
+        ]
+        metrics = client_report.summarize_events(events)
+        self.assertEqual(metrics["processed"], 1)
+        self.assertEqual(metrics["delivered"], 2)
+        self.assertEqual(metrics["rejected"], 1)
+        self.assertEqual(metrics["status"], "REQUIERE REVISIÓN")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "client-report.pdf"
+            client_report.generate_pdf(
+                output,
+                {"start_utc": "2026-12-22T11:40:37+00:00",
+                 "end_utc": "2026-12-23T11:40:37+00:00", "events_returned": 4},
+                metrics,
+            )
+            pdf = output.read_bytes()
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf), 1000)
+        self.assertNotIn(b"private@example.com", pdf)
+        self.assertNotIn(b"private subject", pdf)
+
+    def test_processed_without_delivery_is_not_reported_as_clean(self):
+        from scripts import generate_client_report as client_report
+
+        metrics = client_report.summarize_events([{"event": "processed"}])
+        self.assertEqual(metrics["status"], "SIN ENTREGAS ACEPTADAS REGISTRADAS")
+        self.assertEqual(metrics["processed"], 1)
+        self.assertEqual(metrics["delivered"], 0)
+
+    def test_empty_activity_is_not_reported_as_operational_or_clean(self):
+        from scripts import generate_client_report as client_report
+
+        metrics = client_report.summarize_events([])
+        self.assertEqual(metrics["status"], "SIN ACTIVIDAD REGISTRADA")
+        self.assertEqual(metrics["delivered"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

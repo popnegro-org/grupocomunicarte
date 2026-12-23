@@ -90,6 +90,11 @@ def sanitize_event(event: dict[str, Any]) -> dict[str, Any]:
 def write_reports(events: list[dict[str, Any]], output_dir: Path, start: datetime, end: datetime) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     normalized = [sanitize_event(event) for event in events]
+    (output_dir / "audit-window.json").write_text(json.dumps({
+        "start_utc": start.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        "end_utc": end.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        "events_returned": len(normalized),
+    }, indent=2) + "\n", encoding="utf-8")
     (output_dir / "activity.json").write_text(json.dumps(normalized, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with (output_dir / "activity.csv").open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=REPORT_FIELDS, extrasaction="ignore")

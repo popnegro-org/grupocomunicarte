@@ -33,3 +33,17 @@ A delivered event means the destination server accepted the message; it does not
 
     python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
     python scripts/smtp2go_activity_audit.py --days 1 --output smtp2go-report
+
+
+## Client-facing weekly report
+
+The audit also generates client-report.pdf, an aggregate-only executive summary intended for the customer. It contains the audited time window, processed and delivered event counts, bounce/rejection/spam counts, a qualified status, and the delivery-acceptance limitation. It does not include message addresses, subjects, SMTP response text, hosts, outbound IPs, or message references.
+
+The PDF is generated only after the authenticated audit succeeds. Pull requests install the report dependency and run unit tests, but do not query SMTP2GO or generate customer reports. The PDF is stored in the same seven-day GitHub Actions artifact; no email is sent automatically.
+
+Status wording is deliberately conservative:
+- SIN ACTIVIDAD REGISTRADA: no events were returned; this is not evidence of service availability.
+- SIN INCIDENCIAS REGISTRADAS: events exist, with no soft bounce, hard bounce, rejection, or spam event.
+- REQUIERE REVISIÓN: at least one of those issue events exists.
+
+A delivered event means the destination server accepted the message, not that it reached Inbox or was read.
