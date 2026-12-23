@@ -56,6 +56,15 @@ jobs:
                   payload = json.loads(response.read().decode("utf-8"))
           except HTTPError as error:
               print(f"Permission inspection returned HTTP {error.code}.")
+              try:
+                  body = json.loads(error.read().decode("utf-8"))
+                  if isinstance(body, dict):
+                      print("SMTP2GO error code:", body.get("error_code", "not supplied"))
+                      message = str(body.get("error", body.get("message", "")))
+                      message = message.replace(os.environ["SMTP2GO_API_KEY"], "[REDACTED]")
+                      print("SMTP2GO message:", message[:500])
+              except Exception:
+                  print("SMTP2GO did not return a readable JSON error body.")
               raise SystemExit(1)
           data = payload.get("data", payload)
           if isinstance(data, dict):
