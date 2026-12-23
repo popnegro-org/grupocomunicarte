@@ -1,0 +1,24 @@
+name: SMTP2GO audit workflow validation
+
+on:
+  push:
+    branches:
+      - diagnostic/actions-startup-probe
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate SMTP2GO audit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run audit unit tests
+        run: python -m unittest discover -s tests -p 'test_smtp2go_activity_audit.py' -v
