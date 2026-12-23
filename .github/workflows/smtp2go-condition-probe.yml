@@ -1,0 +1,17 @@
+name: SMTP2GO condition validation
+
+on:
+  push:
+    branches:
+      - diagnostic/actions-startup-probe
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check event condition
+        if: github.event_name != "pull_request"
+        run: echo "Condition parsed successfully."
