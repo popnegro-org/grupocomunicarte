@@ -42,6 +42,8 @@ def summarize_events(events: list[dict]) -> dict[str, int | str]:
         status = "SIN ACTIVIDAD REGISTRADA"
     elif issue_count:
         status = "REQUIERE REVISIÓN"
+    elif counts["delivered"] == 0:
+        status = "SIN ENTREGAS ACEPTADAS REGISTRADAS"
     else:
         status = "SIN INCIDENCIAS REGISTRADAS"
     result: dict[str, int | str] = {"total_events": len(events), "status": status}
@@ -139,7 +141,7 @@ def generate_pdf(output: Path, window: dict, metrics: dict) -> None:
     story.extend([table, Paragraph("Estado del período", styles["Section"])])
     status = str(metrics["status"])
     status_color = RED if status == "REQUIERE REVISIÓN" else (
-        AMBER if status == "SIN ACTIVIDAD REGISTRADA" else GREEN
+        AMBER if status in {"SIN ACTIVIDAD REGISTRADA", "SIN ENTREGAS ACEPTADAS REGISTRADAS"} else GREEN
     )
     status_style = ParagraphStyle("DynamicStatus", parent=styles["Status"], textColor=status_color)
     status_box = Table([[Paragraph(status, status_style)]], colWidths=[170 * mm])
@@ -155,6 +157,13 @@ def generate_pdf(output: Path, window: dict, metrics: dict) -> None:
             "No se recibieron eventos de actividad para la ventana consultada. "
             "La ausencia de eventos no permite concluir que el servicio haya "
             "estado disponible ni que no se hayan producido incidencias."
+        )
+    elif status == "SIN ENTREGAS ACEPTADAS REGISTRADAS":
+        conclusion = (
+            "Se registró actividad, pero no se obtuvo ningún evento de entrega "
+            "aceptada en la ventana consultada. Este resultado no permite "
+            "confirmar entregas exitosas; se recomienda revisar la actividad "
+            "antes de informar un estado favorable."
         )
     elif status == "REQUIERE REVISIÓN":
         conclusion = (

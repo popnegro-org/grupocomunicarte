@@ -106,6 +106,14 @@ class ActivityAuditTests(unittest.TestCase):
         self.assertNotIn(b"private@example.com", pdf)
         self.assertNotIn(b"private subject", pdf)
 
+    def test_processed_without_delivery_is_not_reported_as_clean(self):
+        from scripts import generate_client_report as client_report
+
+        metrics = client_report.summarize_events([{"event": "processed"}])
+        self.assertEqual(metrics["status"], "SIN ENTREGAS ACEPTADAS REGISTRADAS")
+        self.assertEqual(metrics["processed"], 1)
+        self.assertEqual(metrics["delivered"], 0)
+
     def test_empty_activity_is_not_reported_as_operational_or_clean(self):
         from scripts import generate_client_report as client_report
 
